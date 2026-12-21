@@ -22,9 +22,11 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
   soulTitle: initialSoul.title,
   soulColor: initialSoul.colorHex,
   soulAccent: initialSoul.accentHex,
+  basicName: initialSoul.basicName,
   level: 1,
   hp: initialDerived.maxHp,
   maxHp: initialDerived.maxHp,
+  shield: 0,
   mp: initialDerived.maxMp,
   maxMp: initialDerived.maxMp,
   xp: 0,
@@ -34,13 +36,29 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
   dashCooldownRemaining: 0,
   dashCooldownTotal: 1.2,
   isDashing: false,
+  isStealthed: false,
+  inAetherZone: false,
+  rSkillName: initialSoul.rSkill.name,
+  rSkillMpCost: initialSoul.rSkill.mpCost,
+  rSkillCooldownRemaining: 0,
+  rSkillCooldownTotal: initialSoul.rSkill.cooldownSec,
+  passive: {
+    name: initialSoul.passiveName,
+    label: 'Resonance Stacks',
+    valueText: '0 / 5',
+    progress: 0,
+    active: false,
+    accent: initialSoul.accentHex,
+    stacks: 0,
+    maxStacks: 5,
+  },
 };
 
 const INITIAL_QUEST_STATE: QuestState = {
   id: 'first-steps-eldoria',
   title: 'First Steps in Eldoria',
-  description: 'Test your Soul resonance against the courtyard slimes.',
-  objectiveLabel: 'Defeat Forest Slime dummies',
+  description: 'Test your Soul skills against the lunging slimes.',
+  objectiveLabel: 'Defeat Forest Slimes',
   progress: 0,
   target: 3,
   completed: false,
@@ -86,13 +104,30 @@ export function App() {
   };
 
   const hpPct = player.maxHp > 0 ? Math.min(100, (player.hp / player.maxHp) * 100) : 0;
+  const shieldPct =
+    player.maxHp > 0 ? Math.min(100, (player.shield / player.maxHp) * 100) : 0;
   const mpPct = player.maxMp > 0 ? Math.min(100, (player.mp / player.maxMp) * 100) : 0;
   const xpPct =
     player.xpToNext > 0 ? Math.min(100, (player.xp / player.xpToNext) * 100) : 0;
 
+  const dashCdPct =
+    player.dashCooldownTotal > 0
+      ? Math.min(100, (player.dashCooldownRemaining / player.dashCooldownTotal) * 100)
+      : 0;
+  const rCdPct =
+    player.rSkillCooldownTotal > 0
+      ? Math.min(100, (player.rSkillCooldownRemaining / player.rSkillCooldownTotal) * 100)
+      : 0;
+  const rLowMp = player.mp < player.rSkillMpCost;
+  const rReady = player.rSkillCooldownRemaining <= 0 && !rLowMp;
+
   const statusVars = {
     '--soul-color': player.soulColor,
     '--soul-accent': player.soulAccent,
+  } as CSSProperties;
+
+  const passiveVars = {
+    '--passive-accent': player.passive.accent,
   } as CSSProperties;
 
   return (
@@ -119,13 +154,24 @@ export function App() {
             <div className="meter-group">
               <div className="meter-row">
                 <div className="meter-labels">
-                  <span>HP</span>
+                  <span>
+                    HP
+                    {player.shield > 0 && (
+                      <span className="shield-tag">+{player.shield} SHD</span>
+                    )}
+                  </span>
                   <span>
                     {player.hp} / {player.maxHp}
                   </span>
                 </div>
                 <div className="meter-track">
                   <div className="meter-fill hp" style={{ width: `${hpPct}%` }} />
+                  {player.shield > 0 && (
+                    <div
+                      className="meter-fill shield"
+                      style={{ width: `${shieldPct}%` }}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -159,12 +205,8 @@ export function App() {
                 <span className="gold-dot" aria-hidden="true" />
                 <span className="gold-value">{player.gold} Gold</span>
               </span>
-              <span
-                className={`dash-pill ${player.dashCooldownRemaining <= 0 ? 'ready' : ''}`}
-              >
-                {player.dashCooldownRemaining <= 0
-                  ? 'Dash Ready'
-                  : `Dash ${player.dashCooldownRemaining.toFixed(1)}s`}
+              <span className="stat-chip">
+                DEF {player.stats.def} • LCK {player.stats.luck}
               </span>
             </div>
           </section>
@@ -182,33 +224,106 @@ export function App() {
                 {quest.progress}/{quest.target}
               </span>
             </div>
-            {quest.completed && (
-              <button
-                type="button"
-                className="quest-respawn-btn"
-                onClick={handleRespawnSlimes}
-              >
-                Respawn Slimes (R)
-              </button>
-            )}
+            <button
+              type="button"
+              className="quest-respawn-btn"
+              onClick={handleRespawnSlimes}
+            >
+              Reset Slimes (T)
+            </button>
           </aside>
         </div>
 
-        {/* Bottom Soul Switcher Bar */}
+        {/* Bottom Combat Hotbar + Passive Badge + Soul Switcher */}
         <div className="hud-bottom">
-          <div className="controls-hint" aria-hidden="true">
-            <span>
-              <span className="kbd">WASD</span>Move
-            </span>
-            <span>
-              <span className="kbd">SPACE</span>Dash
-            </span>
-            <span>
-              <span className="kbd">LMB</span>Slash
-            </span>
-            <span>
-              <span className="kbd">R</span>Reset Slimes
-            </span>
+          <div className="combat-cluster">
+            {/* Soul Passive Status Badge */}
+            <div
+              className={`hud-panel passive-badge ${player.passive.active ? 'active' : ''}`}
+              style={passiveVars}
+            >
+              <div className="passive-top">
+                <span className="passive-name">{player.passive.name}</span>
+                <span className="passive-value">{player.passive.valueText}</span>
+              </div>
+              <div className="passive-bottom">
+                <span className="passive-label">{player.passive.label}</span>
+                {player.passive.maxStacks ? (
+                  <div className="stack-pips" aria-label={player.passive.valueText}>
+                    {Array.from({ length: player.passive.maxStacks }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`stack-pip ${idx < (player.passive.stacks ?? 0) ? 'filled' : ''
+                          }`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="passive-bar-track">
+                    <div
+                      className="passive-bar-fill"
+                      style={{
+                        width: `${Math.min(100, player.passive.progress * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Ability Hotbar */}
+            <div className="hud-panel ability-hotbar" style={statusVars}>
+              <div className="ability-slot basic">
+                <span className="slot-key">LMB</span>
+                <span className="slot-title">{player.basicName}</span>
+                <span className="slot-meta">
+                  {player.inAetherZone ? '2× ASPD' : 'Basic'}
+                </span>
+              </div>
+
+              <div
+                className={`ability-slot dodge ${player.dashCooldownRemaining > 0 ? 'on-cd' : 'ready'
+                  }`}
+              >
+                <div
+                  className="slot-cd-overlay"
+                  style={{ height: `${dashCdPct}%` }}
+                />
+                <span className="slot-key">SPACE</span>
+                <span className="slot-title">Dodge</span>
+                <span className="slot-meta">
+                  {player.dashCooldownRemaining > 0
+                    ? `${player.dashCooldownRemaining.toFixed(1)}s`
+                    : 'Ready'}
+                </span>
+              </div>
+
+              <div
+                className={`ability-slot signature ${player.rSkillCooldownRemaining > 0
+                  ? 'on-cd'
+                  : rLowMp
+                    ? 'low-mp'
+                    : 'ready'
+                  }`}
+              >
+                <div
+                  className="slot-cd-overlay"
+                  style={{ height: `${rCdPct}%` }}
+                />
+                <div className="slot-top-line">
+                  <span className="slot-key r-key">R</span>
+                  <span className="slot-mp">{player.rSkillMpCost} MP</span>
+                </div>
+                <span className="slot-title">{player.rSkillName}</span>
+                <span className="slot-meta">
+                  {player.rSkillCooldownRemaining > 0
+                    ? `${player.rSkillCooldownRemaining.toFixed(1)}s`
+                    : rReady
+                      ? 'Ready'
+                      : 'Low MP'}
+                </span>
+              </div>
+            </div>
           </div>
 
           <nav className="hud-panel soul-bar" aria-label="Soul Selection">

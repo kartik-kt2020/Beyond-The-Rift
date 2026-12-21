@@ -1,14 +1,27 @@
 import type { SoulId, SoulStats } from '../data/souls';
 
+export interface SoulPassiveHudState {
+  name: string;
+  label: string;
+  valueText: string;
+  progress: number;
+  active: boolean;
+  accent: string;
+  stacks?: number;
+  maxStacks?: number;
+}
+
 export interface PlayerHudState {
   soulId: SoulId;
   soulName: string;
   soulTitle: string;
   soulColor: string;
   soulAccent: string;
+  basicName: string;
   level: number;
   hp: number;
   maxHp: number;
+  shield: number;
   mp: number;
   maxMp: number;
   xp: number;
@@ -18,6 +31,13 @@ export interface PlayerHudState {
   dashCooldownRemaining: number;
   dashCooldownTotal: number;
   isDashing: boolean;
+  isStealthed: boolean;
+  inAetherZone: boolean;
+  rSkillName: string;
+  rSkillMpCost: number;
+  rSkillCooldownRemaining: number;
+  rSkillCooldownTotal: number;
+  passive: SoulPassiveHudState;
 }
 
 export interface QuestState {
@@ -90,7 +110,6 @@ class TypedEventBus {
     const bucket = this.listeners.get(event);
     if (!bucket) return;
     const payload = args[0];
-    // Clone so handlers that unsubscribe during emission don't break iteration
     for (const handler of [...bucket]) {
       handler(payload);
     }

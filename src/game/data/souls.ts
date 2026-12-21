@@ -8,6 +8,13 @@ export interface SoulStats {
   def: number;
 }
 
+export interface SoulSkillMeta {
+  name: string;
+  mpCost: number;
+  cooldownSec: number;
+  shortDesc: string;
+}
+
 export interface SoulDefinition {
   id: SoulId;
   name: string;
@@ -17,8 +24,11 @@ export interface SoulDefinition {
   accentHex: string;
   accentNum: number;
   stats: SoulStats;
-  /** Short flavor line for UI tooltips/cards */
   specialty: string;
+  basicName: string;
+  passiveName: string;
+  passiveShort: string;
+  rSkill: SoulSkillMeta;
 }
 
 export function calculateMaxHp(def: number): number {
@@ -46,6 +56,15 @@ export const SOULS: Record<SoulId, SoulDefinition> = {
       def: 11,
     },
     specialty: 'High STR',
+    basicName: 'Crimson Slash',
+    passiveName: 'Sword Resonance',
+    passiveShort: 'Hits build up to 5 stacks (+6% ASPD, +8% DMG each)',
+    rSkill: {
+      name: 'Severing Wave',
+      mpCost: 20,
+      cooldownSec: 5,
+      shortDesc: 'Consume stacks to fire a scaling energy crescent',
+    },
   },
   arcanist: {
     id: 'arcanist',
@@ -63,6 +82,15 @@ export const SOULS: Record<SoulId, SoulDefinition> = {
       def: 8,
     },
     specialty: 'High INT',
+    basicName: 'Arcane Bolt',
+    passiveName: 'Arcane Manipulation',
+    passiveShort: 'Ranged bolts apply Arcane Primer marks',
+    rSkill: {
+      name: 'Aether Convergence',
+      mpCost: 30,
+      cooldownSec: 8,
+      shortDesc: '4s zone: 2x ASPD & detonates primed foes (+15 MP)',
+    },
   },
   phantom: {
     id: 'phantom',
@@ -80,6 +108,15 @@ export const SOULS: Record<SoulId, SoulDefinition> = {
       def: 7,
     },
     specialty: 'High AGI / LUCK',
+    basicName: 'Shadow Cut',
+    passiveName: 'Shadow Shift',
+    passiveShort: 'Near-enemy dash spawns decoy + 100% crit next hit',
+    rSkill: {
+      name: 'Umbral Veil',
+      mpCost: 25,
+      cooldownSec: 7,
+      shortDesc: 'Stealth rush dealing 3 rapid crit backstabs',
+    },
   },
   warden: {
     id: 'warden',
@@ -97,6 +134,15 @@ export const SOULS: Record<SoulId, SoulDefinition> = {
       def: 22,
     },
     specialty: 'High DEF',
+    basicName: 'Bastion Strike',
+    passiveName: 'Aegis Core',
+    passiveShort: 'Damage taken builds Kinetic Charge (up to 50% Max HP)',
+    rSkill: {
+      name: 'Bastion Stance',
+      mpCost: 20,
+      cooldownSec: 6,
+      shortDesc: 'Force AoE wave + white shield (30% charge)',
+    },
   },
 };
 

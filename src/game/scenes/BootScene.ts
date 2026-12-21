@@ -17,6 +17,9 @@ export const TEXTURES = {
   SPARK: 'spark-diamond',
   TREE_CANOPY: 'tree-canopy',
   RUNE_PILLAR: 'rune-pillar',
+  ARCANE_BOLT: 'arcane-bolt',
+  SEVERING_WAVE: 'severing-wave',
+  PRIME_MARK: 'prime-mark',
 } as const;
 
 export class BootScene extends Phaser.Scene {
@@ -30,6 +33,7 @@ export class BootScene extends Phaser.Scene {
     this.createPlayerTextures();
     this.createSlimeTextures();
     this.createSlashArcTexture();
+    this.createSkillTextures();
     this.createFxTextures();
     this.createPropTextures();
 
@@ -432,6 +436,89 @@ export class BootScene extends Phaser.Scene {
 
     g.generateTexture(TEXTURES.SLASH_ARC, w, h);
     g.destroy();
+  }
+
+  private createSkillTextures(): void {
+    // Sky-blue elemental bolt for Arcanist basic attack
+    const bolt = this.make.graphics({ x: 0, y: 0 });
+    bolt.fillStyle(0x0ea5e9, 0.42);
+    bolt.fillEllipse(18, 12, 30, 18);
+    bolt.fillStyle(0x38bdf8, 0.95);
+    bolt.fillPoints(
+      [
+        { x: 34, y: 12 },
+        { x: 18, y: 4 },
+        { x: 4, y: 12 },
+        { x: 18, y: 20 },
+      ],
+      true,
+    );
+    bolt.fillStyle(0xe0f2fe, 1);
+    bolt.fillPoints(
+      [
+        { x: 30, y: 12 },
+        { x: 19, y: 8 },
+        { x: 12, y: 12 },
+        { x: 19, y: 16 },
+      ],
+      true,
+    );
+    bolt.generateTexture(TEXTURES.ARCANE_BOLT, 38, 24);
+    bolt.destroy();
+
+    // Wide crescent energy projectile for Blademaster R ("Severing Wave")
+    const waveW = 84;
+    const waveH = 144;
+    const cx = 12;
+    const cy = waveH / 2;
+    const steps = 28;
+    const startA = -Math.PI * 0.46;
+    const endA = Math.PI * 0.46;
+    const buildWave = (oR: number, iR: number) => {
+      const pts: Phaser.Types.Math.Vector2Like[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const a = startA + (endA - startA) * t;
+        pts.push({ x: cx + Math.cos(a) * oR, y: cy + Math.sin(a) * oR });
+      }
+      for (let i = steps; i >= 0; i--) {
+        const t = i / steps;
+        const a = startA + (endA - startA) * t;
+        const taper = Math.sin(t * Math.PI);
+        const r = oR - (oR - iR) * taper;
+        pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+      }
+      return pts;
+    };
+
+    const wave = this.make.graphics({ x: 0, y: 0 });
+    wave.fillStyle(0xffffff, 0.35);
+    wave.fillPoints(buildWave(68, 26), true);
+    wave.fillStyle(0xffffff, 0.92);
+    wave.fillPoints(buildWave(60, 34), true);
+    wave.fillStyle(0xffffff, 1);
+    wave.fillPoints(buildWave(58, 46), true);
+    wave.generateTexture(TEXTURES.SEVERING_WAVE, waveW, waveH);
+    wave.destroy();
+
+    // Spinning rune mark for Arcanist "Arcane Primer"
+    const mark = this.make.graphics({ x: 0, y: 0 });
+    mark.lineStyle(2, 0x38bdf8, 1);
+    mark.strokeCircle(16, 16, 11);
+    mark.fillStyle(0x7dd3fc, 0.85);
+    mark.fillPoints(
+      [
+        { x: 16, y: 2 },
+        { x: 21, y: 16 },
+        { x: 16, y: 30 },
+        { x: 11, y: 16 },
+      ],
+      true,
+    );
+    mark.fillStyle(0xe0f2fe, 1);
+    mark.fillCircle(16, 16, 4);
+    mark.generateTexture(TEXTURES.PRIME_MARK, 32, 32);
+    mark.destroy();
   }
 
   private createFxTextures(): void {
