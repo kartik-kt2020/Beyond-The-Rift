@@ -1,0 +1,104 @@
+import type { SoulId, SoulStats } from '../data/souls';
+
+export interface PlayerHudState {
+  soulId: SoulId;
+  soulName: string;
+  soulTitle: string;
+  soulColor: string;
+  soulAccent: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  xp: number;
+  xpToNext: number;
+  gold: number;
+  stats: SoulStats;
+  dashCooldownRemaining: number;
+  dashCooldownTotal: number;
+  isDashing: boolean;
+}
+
+export interface QuestState {
+  id: string;
+  title: string;
+  description: string;
+  objectiveLabel: string;
+  progress: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface GameEventMap {
+  'soul:select': { soulId: SoulId };
+  'player:state': PlayerHudState;
+  'quest:update': QuestState;
+  'slimes:respawn': undefined;
+  'hud:request-sync': undefined;
+  'scene:ready': { sceneKey: string };
+}
+
+type EventHandler<T> = (payload: T) => void;
+
+class TypedEventBus {
+  private listeners = new Map<keyof GameEventMap, Set<EventHandler<unknown>>>();
+
+  public on<K extends keyof GameEventMap>(
+    event: K,
+    handler: EventHandler<GameEventMap[K]>,
+  ): () => void {
+    let bucket = this.listeners.get(event);
+    if (!bucket) {
+      bucket = new Set();
+      this.listeners.set(event, bucket);
+    }
+    bucket.add(handler as EventHandler<unknown>);
+
+    return () => {
+      this.off(event, handler);
+    };
+  }
+
+  public once<K extends keyof GameEventMap>(
+    event: K,
+    handler: EventHandler<GameEventMap[K]>,
+  ): () => void {
+    const wrapped: EventHandler<GameEventMap[K]> = (payload) => {
+      this.off(event, wrapped);
+      handler(payload);
+    };
+    return this.on(event, wrapped);
+  }
+
+  public off<K extends keyof GameEventMap>(
+    event: K,
+    handler: EventHandler<GameEventMap[K]>,
+  ): void {
+    const bucket = this.listeners.get(event);
+    if (!bucket) return;
+    bucket.delete(handler as EventHandler<unknown>);
+    if (bucket.size === 0) {
+      this.listeners.delete(event);
+    }
+  }
+
+  public emit<K extends keyof GameEventMap>(
+    event: K,
+    ...args: GameEventMap[K] extends undefined ? [] : [GameEventMap[K]]
+  ): void {
+    const bucket = this.listeners.get(event);
+    if (!bucket) return;
+    const payload = args[0];
+    // Clone so handlers that unsubscribe during emission don't break iteration
+    for (const handler of [...bucket]) {
+      handler(payload);
+    }
+  }
+
+  public removeAllListeners(): void {
+    this.listeners.clear();
+  }
+}
+
+export const EventBus = new TypedEventBus();
