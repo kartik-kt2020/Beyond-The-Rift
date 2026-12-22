@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
-import { EldoriaTestScene } from './scenes/EldoriaTestScene';
+import { WorldScene } from './scenes/WorldScene';
 
 export function createGame(parent: HTMLElement): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {
@@ -25,7 +25,7 @@ export function createGame(parent: HTMLElement): Phaser.Game {
       pixelArt: false,
       roundPixels: true,
     },
-    scene: [BootScene, EldoriaTestScene],
+    scene: [BootScene, WorldScene],
   };
 
   return new Phaser.Game(config);

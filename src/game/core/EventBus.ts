@@ -1,4 +1,8 @@
+import type { EchoId, EchoSlotKey } from '../data/echoes';
 import type { SoulId, SoulStats } from '../data/souls';
+import type { EchoSlotHudState, EchoSummaryHudState } from '../systems/EchoSystem';
+
+export type ZoneId = 'eldoria_village' | 'whispering_forest';
 
 export interface SoulPassiveHudState {
   name: string;
@@ -12,6 +16,8 @@ export interface SoulPassiveHudState {
 }
 
 export interface PlayerHudState {
+  zoneId: ZoneId;
+  zoneName: string;
   soulId: SoulId;
   soulName: string;
   soulTitle: string;
@@ -38,6 +44,8 @@ export interface PlayerHudState {
   rSkillCooldownRemaining: number;
   rSkillCooldownTotal: number;
   passive: SoulPassiveHudState;
+  echoSlots: Record<EchoSlotKey, EchoSlotHudState>;
+  echoes: EchoSummaryHudState[];
 }
 
 export interface QuestState {
@@ -50,6 +58,32 @@ export interface QuestState {
   completed: boolean;
 }
 
+export interface DialoguePayload {
+  id: string;
+  speaker: string;
+  role: string;
+  text: string;
+  color: string;
+  accent: string;
+  soulLabel?: string;
+  actionNote?: string;
+}
+
+export interface ZoneBannerPayload {
+  zoneId: ZoneId;
+  title: string;
+  subtitle: string;
+  accent: string;
+}
+
+export interface NotificationPayload {
+  id: number;
+  kicker: string;
+  title: string;
+  body: string;
+  accent: string;
+}
+
 export interface GameEventMap {
   'soul:select': { soulId: SoulId };
   'player:state': PlayerHudState;
@@ -57,6 +91,11 @@ export interface GameEventMap {
   'slimes:respawn': undefined;
   'hud:request-sync': undefined;
   'scene:ready': { sceneKey: string };
+  'zone:enter': ZoneBannerPayload;
+  'dialogue:open': DialoguePayload;
+  'dialogue:close': undefined;
+  'notification:push': NotificationPayload;
+  'echo:equip': { slot: EchoSlotKey; echoId: EchoId };
 }
 
 type EventHandler<T> = (payload: T) => void;

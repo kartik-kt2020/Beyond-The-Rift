@@ -20,6 +20,29 @@ export const TEXTURES = {
   ARCANE_BOLT: 'arcane-bolt',
   SEVERING_WAVE: 'severing-wave',
   PRIME_MARK: 'prime-mark',
+  // Milestone 3 world tiles & props
+  COBBLE_0: 'tile-cobble-0',
+  COBBLE_1: 'tile-cobble-1',
+  FOREST_0: 'tile-forest-0',
+  FOREST_1: 'tile-forest-1',
+  FOREST_2: 'tile-forest-2',
+  RUIN_WALL: 'tile-ruin-wall',
+  BUILDING_GUILD: 'building-guild',
+  BUILDING_FORGE: 'building-forge',
+  BUILDING_SANCTUARY: 'building-sanctuary',
+  FOUNTAIN_RIFT: 'fountain-rift',
+  PORTAL_GATE: 'portal-gate',
+  RIFT_CRYSTAL: 'rift-crystal',
+  SHRINE_ECHO: 'shrine-echo',
+  // Milestone 3 enemies & pickups
+  WOLF: 'enemy-wolf',
+  WOLF_FLASH: 'enemy-wolf-flash',
+  STALKER: 'enemy-stalker',
+  STALKER_FLASH: 'enemy-stalker-flash',
+  ECHO_FRAGMENT: 'echo-fragment',
+  FIRE_EMBER: 'fire-ember',
+  // NPC silhouettes
+  NPC_BODY: 'npc-body',
 } as const;
 
 export class BootScene extends Phaser.Scene {
@@ -36,8 +59,10 @@ export class BootScene extends Phaser.Scene {
     this.createSkillTextures();
     this.createFxTextures();
     this.createPropTextures();
+    this.createWorldTextures();
+    this.createEnemyTextures();
 
-    this.scene.start('EldoriaTestScene');
+    this.scene.start('WorldScene');
   }
 
   private createGroundTiles(): void {
@@ -577,5 +602,551 @@ export class BootScene extends Phaser.Scene {
     pillar.strokeRoundedRect(10, 14, 28, 42, 4);
     pillar.generateTexture(TEXTURES.RUNE_PILLAR, 48, 64);
     pillar.destroy();
+  }
+
+  private createWorldTextures(): void {
+    const size = 64;
+
+    // Warm Eldoria cobblestone tiles
+    const cobbles = [
+      { bg: 0x574c41, stone: 0x786858, hi: 0x9c8976, line: 0x3b332c },
+      { bg: 0x50463d, stone: 0x6f6152, hi: 0x907e6c, line: 0x3b332c },
+    ];
+    cobbles.forEach((p, idx) => {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(p.bg, 1);
+      g.fillRect(0, 0, size, size);
+      const bricks =
+        idx === 0
+          ? [
+              [2, 2, 28, 18],
+              [34, 2, 28, 18],
+              [2, 23, 18, 18],
+              [23, 23, 22, 18],
+              [48, 23, 14, 18],
+              [2, 44, 30, 18],
+              [35, 44, 27, 18],
+            ]
+          : [
+              [2, 2, 20, 18],
+              [25, 2, 37, 18],
+              [2, 23, 30, 18],
+              [35, 23, 27, 18],
+              [2, 44, 18, 18],
+              [23, 44, 24, 18],
+              [50, 44, 12, 18],
+            ];
+      for (const [bx, by, bw, bh] of bricks) {
+        g.fillStyle(p.stone, 1);
+        g.fillRoundedRect(bx, by, bw, bh, 4);
+        g.fillStyle(p.hi, 0.35);
+        g.fillRect(bx + 3, by + 2, bw - 6, 3);
+        g.lineStyle(1, p.line, 0.55);
+        g.strokeRoundedRect(bx, by, bw, bh, 4);
+      }
+      g.generateTexture(`tile-cobble-${idx}`, size, size);
+      g.destroy();
+    });
+
+    // Deep Whispering Forest ground tiles
+    const forestPals = [
+      { base: 0x132b29, sub: 0x173532, blade: 0x1f4b46, accent: 0x67e8f9 },
+      { base: 0x112627, sub: 0x163132, blade: 0x204749, accent: 0xc084fc },
+      { base: 0x162f2c, sub: 0x1b3a36, blade: 0x25534b, accent: 0x34d399 },
+    ];
+    forestPals.forEach((p, idx) => {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(p.base, 1);
+      g.fillRect(0, 0, size, size);
+      g.fillStyle(p.sub, 0.6);
+      g.fillRect(2, 2, size - 4, size - 4);
+      g.lineStyle(1, 0x0a1a19, 0.5);
+      g.strokeRect(0.5, 0.5, size - 1, size - 1);
+      g.fillStyle(p.blade, 0.85);
+      g.fillTriangle(16, 18, 12, 26, 20, 26);
+      g.fillTriangle(46, 38, 42, 46, 50, 46);
+      if (idx === 1) {
+        g.fillStyle(p.accent, 0.55);
+        g.fillCircle(28, 48, 2);
+        g.fillCircle(31, 46, 1.5);
+      } else if (idx === 2) {
+        g.fillStyle(p.accent, 0.45);
+        g.fillRect(42, 16, 3, 3);
+      }
+      g.generateTexture(`tile-forest-${idx}`, size, size);
+      g.destroy();
+    });
+
+    // Ancient stone ruin wall (solid collision obstacle in Whispering Forest)
+    const wall = this.make.graphics({ x: 0, y: 0 });
+    wall.fillStyle(0x0b1218, 1);
+    wall.fillRect(0, 0, size, size);
+    wall.fillStyle(0x334155, 1);
+    wall.fillRoundedRect(2, 2, size - 4, size - 4, 6);
+    wall.fillStyle(0x475569, 1);
+    wall.fillRoundedRect(5, 4, size - 10, size - 16, 5);
+    // Cracks & moss
+    wall.fillStyle(0x1f5c4e, 0.85);
+    wall.fillRoundedRect(8, size - 16, 22, 8, 3);
+    wall.fillRoundedRect(38, 6, 16, 6, 3);
+    wall.lineStyle(2, 0x0f172a, 0.9);
+    wall.strokeRoundedRect(2, 2, size - 4, size - 4, 6);
+    // Subtle glowing ancient rune slit
+    wall.fillStyle(0x38bdf8, 0.45);
+    wall.fillRect(28, 18, 8, 20);
+    wall.fillStyle(0xbae6fd, 0.7);
+    wall.fillRect(31, 21, 2, 14);
+    wall.generateTexture(TEXTURES.RUIN_WALL, size, size);
+    wall.destroy();
+
+    // Adventurer Guild Hall (220x150)
+    const guild = this.make.graphics({ x: 0, y: 0 });
+    guild.fillStyle(0x0a1017, 0.45);
+    guild.fillRoundedRect(8, 16, 204, 130, 12);
+    // Walls
+    guild.fillStyle(0xe2e8f0, 1);
+    guild.fillRoundedRect(16, 74, 188, 66, 6);
+    guild.fillStyle(0x475569, 1);
+    guild.fillRect(16, 122, 188, 18);
+    // Wooden beams
+    guild.fillStyle(0x451a03, 1);
+    for (const bx of [16, 72, 144, 198]) {
+      guild.fillRect(bx, 74, 6, 66);
+    }
+    // Warm arched entrance
+    guild.fillStyle(0x78350f, 1);
+    guild.fillRoundedRect(90, 96, 40, 44, { tl: 16, tr: 16, bl: 0, br: 0 });
+    guild.fillStyle(0xfbbf24, 0.55);
+    guild.fillCircle(102, 118, 3);
+    // Glowing windows
+    for (const wx of [34, 158]) {
+      guild.fillStyle(0xfde68a, 0.9);
+      guild.fillRoundedRect(wx, 92, 26, 20, 4);
+      guild.lineStyle(2, 0x451a03, 1);
+      guild.strokeRoundedRect(wx, 92, 26, 20, 4);
+    }
+    // Slate-blue sloped roof
+    guild.fillStyle(0x1e3a8a, 1);
+    guild.fillPoints(
+      [
+        { x: 4, y: 80 },
+        { x: 26, y: 12 },
+        { x: 194, y: 12 },
+        { x: 216, y: 80 },
+      ],
+      true,
+    );
+    guild.fillStyle(0x2563eb, 0.85);
+    guild.fillPoints(
+      [
+        { x: 14, y: 72 },
+        { x: 32, y: 18 },
+        { x: 188, y: 18 },
+        { x: 206, y: 72 },
+      ],
+      true,
+    );
+    guild.lineStyle(3, 0x0f172a, 1);
+    guild.strokePoints(
+      [
+        { x: 4, y: 80 },
+        { x: 26, y: 12 },
+        { x: 194, y: 12 },
+        { x: 216, y: 80 },
+      ],
+      true,
+    );
+    // Gold guild crest emblem
+    guild.fillStyle(0xfbbf24, 1);
+    guild.fillPoints(
+      [
+        { x: 110, y: 26 },
+        { x: 124, y: 46 },
+        { x: 110, y: 66 },
+        { x: 96, y: 46 },
+      ],
+      true,
+    );
+    guild.lineStyle(2, 0x0f172a, 1);
+    guild.strokePoints(
+      [
+        { x: 110, y: 26 },
+        { x: 124, y: 46 },
+        { x: 110, y: 66 },
+        { x: 96, y: 46 },
+      ],
+      true,
+    );
+    guild.generateTexture(TEXTURES.BUILDING_GUILD, 220, 150);
+    guild.destroy();
+
+    // Doran's Forge (176x134)
+    const forge = this.make.graphics({ x: 0, y: 0 });
+    forge.fillStyle(0x0a1017, 0.45);
+    forge.fillRoundedRect(8, 16, 160, 114, 10);
+    // Stone base walls
+    forge.fillStyle(0x475569, 1);
+    forge.fillRoundedRect(14, 62, 148, 62, 6);
+    forge.fillStyle(0x1e293b, 1);
+    forge.fillRoundedRect(28, 86, 48, 38, 6);
+    // Molten forge glow inside open bay
+    forge.fillStyle(0xf97316, 0.9);
+    forge.fillEllipse(52, 108, 30, 16);
+    forge.fillStyle(0xfef08a, 0.95);
+    forge.fillEllipse(52, 108, 16, 8);
+    // Wooden door
+    forge.fillStyle(0x78350f, 1);
+    forge.fillRoundedRect(102, 86, 32, 38, 4);
+    // Dark forge roof
+    forge.fillStyle(0x7c2d12, 1);
+    forge.fillPoints(
+      [
+        { x: 6, y: 68 },
+        { x: 24, y: 14 },
+        { x: 152, y: 14 },
+        { x: 170, y: 68 },
+      ],
+      true,
+    );
+    forge.fillStyle(0x9a3412, 0.9);
+    forge.fillPoints(
+      [
+        { x: 14, y: 60 },
+        { x: 30, y: 20 },
+        { x: 146, y: 20 },
+        { x: 162, y: 60 },
+      ],
+      true,
+    );
+    forge.lineStyle(3, 0x0f172a, 1);
+    forge.strokePoints(
+      [
+        { x: 6, y: 68 },
+        { x: 24, y: 14 },
+        { x: 152, y: 14 },
+        { x: 170, y: 68 },
+      ],
+      true,
+    );
+    // Chimney
+    forge.fillStyle(0x334155, 1);
+    forge.fillRect(118, 4, 24, 32);
+    forge.lineStyle(2, 0x0f172a, 1);
+    forge.strokeRect(118, 4, 24, 32);
+    forge.fillStyle(0xf59e0b, 0.8);
+    forge.fillRect(122, 6, 16, 6);
+    forge.generateTexture(TEXTURES.BUILDING_FORGE, 176, 134);
+    forge.destroy();
+
+    // Mira's Sanctuary (176x134)
+    const sanc = this.make.graphics({ x: 0, y: 0 });
+    sanc.fillStyle(0x0a1017, 0.45);
+    sanc.fillRoundedRect(8, 16, 160, 114, 10);
+    sanc.fillStyle(0xf1f5f9, 1);
+    sanc.fillRoundedRect(14, 62, 148, 62, 8);
+    // Teal doorway
+    sanc.fillStyle(0x065f46, 1);
+    sanc.fillRoundedRect(70, 86, 36, 38, { tl: 14, tr: 14, bl: 0, br: 0 });
+    for (const wx of [30, 122]) {
+      sanc.fillStyle(0xa7f3d0, 0.95);
+      sanc.fillRoundedRect(wx, 86, 24, 22, 6);
+      sanc.lineStyle(2, 0x064e3b, 1);
+      sanc.strokeRoundedRect(wx, 86, 24, 22, 6);
+    }
+    // Emerald sloped roof
+    sanc.fillStyle(0x047857, 1);
+    sanc.fillPoints(
+      [
+        { x: 6, y: 68 },
+        { x: 24, y: 14 },
+        { x: 152, y: 14 },
+        { x: 170, y: 68 },
+      ],
+      true,
+    );
+    sanc.fillStyle(0x10b981, 0.82);
+    sanc.fillPoints(
+      [
+        { x: 14, y: 60 },
+        { x: 30, y: 20 },
+        { x: 146, y: 20 },
+        { x: 162, y: 60 },
+      ],
+      true,
+    );
+    sanc.lineStyle(3, 0x022c22, 1);
+    sanc.strokePoints(
+      [
+        { x: 6, y: 68 },
+        { x: 24, y: 14 },
+        { x: 152, y: 14 },
+        { x: 170, y: 68 },
+      ],
+      true,
+    );
+    // Healing emblem cross on roof
+    sanc.fillStyle(0xecfdf5, 1);
+    sanc.fillRect(82, 26, 12, 30);
+    sanc.fillRect(73, 35, 30, 12);
+    sanc.generateTexture(TEXTURES.BUILDING_SANCTUARY, 176, 134);
+    sanc.destroy();
+
+    // Rift Ward Fountain (116x116)
+    const f = this.make.graphics({ x: 0, y: 0 });
+    f.fillStyle(0x0a1017, 0.45);
+    f.fillEllipse(58, 66, 108, 92);
+    f.fillStyle(0x64748b, 1);
+    f.fillCircle(58, 58, 48);
+    f.lineStyle(3, 0x1e293b, 1);
+    f.strokeCircle(58, 58, 48);
+    f.fillStyle(0x0284c7, 0.92);
+    f.fillCircle(58, 58, 39);
+    f.fillStyle(0x38bdf8, 0.72);
+    f.fillCircle(58, 58, 30);
+    f.lineStyle(2, 0xbae6fd, 0.8);
+    f.strokeCircle(58, 58, 22);
+    // Central glowing crystal spire
+    f.fillStyle(0xe0f2fe, 1);
+    f.fillPoints(
+      [
+        { x: 58, y: 20 },
+        { x: 70, y: 54 },
+        { x: 58, y: 66 },
+        { x: 46, y: 54 },
+      ],
+      true,
+    );
+    f.lineStyle(2, 0x0ea5e9, 1);
+    f.strokePoints(
+      [
+        { x: 58, y: 20 },
+        { x: 70, y: 54 },
+        { x: 58, y: 66 },
+        { x: 46, y: 54 },
+      ],
+      true,
+    );
+    f.generateTexture(TEXTURES.FOUNTAIN_RIFT, 116, 116);
+    f.destroy();
+
+    // Portal Gate (80x110)
+    const portal = this.make.graphics({ x: 0, y: 0 });
+    portal.fillStyle(0x0f172a, 0.55);
+    portal.fillEllipse(40, 96, 68, 20);
+    portal.fillStyle(0x334155, 1);
+    portal.fillRoundedRect(8, 12, 64, 86, { tl: 32, tr: 32, bl: 4, br: 4 });
+    portal.lineStyle(3, 0x0f172a, 1);
+    portal.strokeRoundedRect(8, 12, 64, 86, { tl: 32, tr: 32, bl: 4, br: 4 });
+    portal.fillStyle(0x0ea5e9, 0.8);
+    portal.fillRoundedRect(18, 24, 44, 72, { tl: 22, tr: 22, bl: 2, br: 2 });
+    portal.fillStyle(0xbae6fd, 0.88);
+    portal.fillEllipse(40, 60, 26, 52);
+    portal.generateTexture(TEXTURES.PORTAL_GATE, 80, 110);
+    portal.destroy();
+
+    // Glowing Rift Crystal (48x64)
+    const crystal = this.make.graphics({ x: 0, y: 0 });
+    crystal.fillStyle(0x090d16, 0.48);
+    crystal.fillEllipse(24, 54, 34, 14);
+    crystal.fillStyle(0x38bdf8, 0.35);
+    crystal.fillCircle(24, 34, 20);
+    crystal.fillStyle(0x0ea5e9, 1);
+    crystal.fillPoints(
+      [
+        { x: 24, y: 6 },
+        { x: 38, y: 34 },
+        { x: 24, y: 54 },
+        { x: 10, y: 34 },
+      ],
+      true,
+    );
+    crystal.fillStyle(0x7dd3fc, 1);
+    crystal.fillPoints(
+      [
+        { x: 24, y: 6 },
+        { x: 24, y: 54 },
+        { x: 10, y: 34 },
+      ],
+      true,
+    );
+    crystal.lineStyle(2, 0xe0f2fe, 0.9);
+    crystal.strokePoints(
+      [
+        { x: 24, y: 6 },
+        { x: 38, y: 34 },
+        { x: 24, y: 54 },
+        { x: 10, y: 34 },
+      ],
+      true,
+    );
+    crystal.generateTexture(TEXTURES.RIFT_CRYSTAL, 48, 64);
+    crystal.destroy();
+
+    // Resonant Echo Shrine pedestal (64x80)
+    const shrine = this.make.graphics({ x: 0, y: 0 });
+    shrine.fillStyle(0x090d16, 0.5);
+    shrine.fillEllipse(32, 68, 52, 18);
+    shrine.fillStyle(0x334155, 1);
+    shrine.fillRoundedRect(12, 46, 40, 22, 6);
+    shrine.fillStyle(0x475569, 1);
+    shrine.fillRoundedRect(18, 22, 28, 30, 5);
+    shrine.lineStyle(2, 0x0f172a, 1);
+    shrine.strokeRoundedRect(12, 46, 40, 22, 6);
+    shrine.strokeRoundedRect(18, 22, 28, 30, 5);
+    // Floating rune core (tinted per shrine echo!)
+    shrine.fillStyle(0xffffff, 1);
+    shrine.fillPoints(
+      [
+        { x: 32, y: 4 },
+        { x: 44, y: 18 },
+        { x: 32, y: 34 },
+        { x: 20, y: 18 },
+      ],
+      true,
+    );
+    shrine.generateTexture(TEXTURES.SHRINE_ECHO, 64, 80);
+    shrine.destroy();
+
+    // Tintable NPC body silhouette (52x56)
+    const npc = this.make.graphics({ x: 0, y: 0 });
+    npc.fillStyle(0xd1d5db, 1);
+    npc.fillRoundedRect(12, 26, 28, 22, 8);
+    npc.lineStyle(2.5, 0x0f172a, 1);
+    npc.strokeRoundedRect(12, 26, 28, 22, 8);
+    npc.fillStyle(0xf8fafc, 1);
+    npc.fillCircle(26, 17, 11);
+    npc.lineStyle(2.5, 0x0f172a, 1);
+    npc.strokeCircle(26, 17, 11);
+    npc.generateTexture(TEXTURES.NPC_BODY, 52, 56);
+    npc.destroy();
+  }
+
+  private createEnemyTextures(): void {
+    // Flame Wolf (64x52) — sleek crimson wolf with fiery tail
+    const wolf = this.make.graphics({ x: 0, y: 0 });
+    // Fiery tail
+    wolf.fillStyle(0xf97316, 1);
+    wolf.fillPoints(
+      [
+        { x: 10, y: 26 },
+        { x: 2, y: 14 },
+        { x: 16, y: 18 },
+      ],
+      true,
+    );
+    wolf.fillStyle(0xfde047, 1);
+    wolf.fillTriangle(6, 22, 5, 16, 11, 20);
+    // Body
+    wolf.fillStyle(0xb91c1c, 1);
+    wolf.fillRoundedRect(12, 20, 32, 18, 9);
+    wolf.lineStyle(2.5, 0x450a0a, 1);
+    wolf.strokeRoundedRect(12, 20, 32, 18, 9);
+    // Legs
+    wolf.fillStyle(0x7f1d1d, 1);
+    wolf.fillRect(16, 34, 6, 10);
+    wolf.fillRect(34, 34, 6, 10);
+    // Head + pointed ears
+    wolf.fillStyle(0xef4444, 1);
+    wolf.fillCircle(44, 22, 12);
+    wolf.fillTriangle(36, 14, 39, 3, 45, 12);
+    wolf.fillTriangle(44, 12, 51, 4, 53, 15);
+    wolf.lineStyle(2, 0x450a0a, 1);
+    wolf.strokeCircle(44, 22, 12);
+    // Fierce glowing eyes
+    wolf.fillStyle(0xfef08a, 1);
+    wolf.fillRect(43, 18, 4, 3);
+    wolf.fillRect(49, 18, 3, 3);
+    wolf.generateTexture(TEXTURES.WOLF, 64, 52);
+    wolf.destroy();
+
+    const wolfFlash = this.make.graphics({ x: 0, y: 0 });
+    wolfFlash.fillStyle(0xffffff, 1);
+    wolfFlash.fillRoundedRect(12, 20, 32, 18, 9);
+    wolfFlash.fillCircle(44, 22, 12);
+    wolfFlash.generateTexture(TEXTURES.WOLF_FLASH, 64, 52);
+    wolfFlash.destroy();
+
+    // Shadow Stalker (56x60) — hooded purple shadow creature
+    const stalker = this.make.graphics({ x: 0, y: 0 });
+    stalker.fillStyle(0x581c87, 0.92);
+    stalker.fillPoints(
+      [
+        { x: 28, y: 8 },
+        { x: 46, y: 28 },
+        { x: 42, y: 52 },
+        { x: 28, y: 44 },
+        { x: 14, y: 52 },
+        { x: 10, y: 28 },
+      ],
+      true,
+    );
+    stalker.lineStyle(2.5, 0x2e1065, 1);
+    stalker.strokePoints(
+      [
+        { x: 28, y: 8 },
+        { x: 46, y: 28 },
+        { x: 42, y: 52 },
+        { x: 28, y: 44 },
+        { x: 14, y: 52 },
+        { x: 10, y: 28 },
+      ],
+      true,
+    );
+    // Twin horns
+    stalker.fillStyle(0xc084fc, 1);
+    stalker.fillTriangle(16, 18, 12, 4, 23, 14);
+    stalker.fillTriangle(40, 18, 44, 4, 33, 14);
+    // Void face & glowing violet eyes
+    stalker.fillStyle(0x090418, 1);
+    stalker.fillEllipse(28, 25, 18, 13);
+    stalker.fillStyle(0xe879f9, 1);
+    stalker.fillEllipse(23, 25, 5, 3);
+    stalker.fillEllipse(33, 25, 5, 3);
+    stalker.generateTexture(TEXTURES.STALKER, 56, 60);
+    stalker.destroy();
+
+    const stalkerFlash = this.make.graphics({ x: 0, y: 0 });
+    stalkerFlash.fillStyle(0xffffff, 1);
+    stalkerFlash.fillPoints(
+      [
+        { x: 28, y: 8 },
+        { x: 46, y: 28 },
+        { x: 42, y: 52 },
+        { x: 28, y: 44 },
+        { x: 14, y: 52 },
+        { x: 10, y: 28 },
+      ],
+      true,
+    );
+    stalkerFlash.generateTexture(TEXTURES.STALKER_FLASH, 56, 60);
+    stalkerFlash.destroy();
+
+    // Echo Fragment pickup (24x24)
+    const frag = this.make.graphics({ x: 0, y: 0 });
+    frag.fillStyle(0xffffff, 0.35);
+    frag.fillCircle(12, 12, 11);
+    frag.fillStyle(0xffffff, 0.95);
+    frag.fillPoints(
+      [
+        { x: 12, y: 2 },
+        { x: 20, y: 12 },
+        { x: 12, y: 22 },
+        { x: 4, y: 12 },
+      ],
+      true,
+    );
+    frag.generateTexture(TEXTURES.ECHO_FRAGMENT, 24, 24);
+    frag.destroy();
+
+    // Fire Ember patch (36x36)
+    const ember = this.make.graphics({ x: 0, y: 0 });
+    ember.fillStyle(0xea580c, 0.45);
+    ember.fillCircle(18, 18, 16);
+    ember.fillStyle(0xf97316, 0.78);
+    ember.fillCircle(18, 18, 11);
+    ember.fillStyle(0xfde047, 0.9);
+    ember.fillCircle(18, 18, 5);
+    ember.generateTexture(TEXTURES.FIRE_EMBER, 36, 36);
+    ember.destroy();
   }
 }
