@@ -1,6 +1,10 @@
 import type { EchoId, EchoSlotKey } from '../data/echoes';
+import type { ItemDefinition } from '../data/items';
 import type { SoulId, SoulStats } from '../data/souls';
+import type { BossHudState } from '../entities/BossGuardian';
 import type { EchoSlotHudState, EchoSummaryHudState } from '../systems/EchoSystem';
+import type { InventoryHudState } from '../systems/InventorySystem';
+import type { AttributeKey, DerivedCombatStats } from '../systems/ProgressionSystem';
 
 export type ZoneId = 'eldoria_village' | 'whispering_forest';
 
@@ -33,7 +37,10 @@ export interface PlayerHudState {
   xp: number;
   xpToNext: number;
   gold: number;
+  unspentPoints: number;
+  allocated: SoulStats;
   stats: SoulStats;
+  derived: DerivedCombatStats;
   dashCooldownRemaining: number;
   dashCooldownTotal: number;
   isDashing: boolean;
@@ -46,6 +53,9 @@ export interface PlayerHudState {
   passive: SoulPassiveHudState;
   echoSlots: Record<EchoSlotKey, EchoSlotHudState>;
   echoes: EchoSummaryHudState[];
+  thirdEchoUnlocked: boolean;
+  inventory: InventoryHudState;
+  boss: BossHudState | null;
 }
 
 export interface QuestState {
@@ -67,6 +77,7 @@ export interface DialoguePayload {
   accent: string;
   soulLabel?: string;
   actionNote?: string;
+  shopItems?: ItemDefinition[];
 }
 
 export interface ZoneBannerPayload {
@@ -96,6 +107,10 @@ export interface GameEventMap {
   'dialogue:close': undefined;
   'notification:push': NotificationPayload;
   'echo:equip': { slot: EchoSlotKey; echoId: EchoId };
+  'attr:spend': { attr: AttributeKey };
+  'item:equip': { itemId: string };
+  'item:use': { itemId: string };
+  'item:buy': { itemId: string };
 }
 
 type EventHandler<T> = (payload: T) => void;

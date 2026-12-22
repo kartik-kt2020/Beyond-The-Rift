@@ -43,6 +43,10 @@ export const TEXTURES = {
   FIRE_EMBER: 'fire-ember',
   // NPC silhouettes
   NPC_BODY: 'npc-body',
+  // Milestone 4 boss & loot
+  BOSS_GUARDIAN: 'boss-guardian',
+  BOSS_GUARDIAN_FLASH: 'boss-guardian-flash',
+  LOOT_ORB: 'loot-orb',
 } as const;
 
 export class BootScene extends Phaser.Scene {
@@ -1148,5 +1152,117 @@ export class BootScene extends Phaser.Scene {
     ember.fillCircle(18, 18, 5);
     ember.generateTexture(TEXTURES.FIRE_EMBER, 36, 36);
     ember.destroy();
+
+    // Ancient Guardian boss (112x120) — towering geometric sentinel golem
+    const boss = this.make.graphics({ x: 0, y: 0 });
+    // Floating shoulder monoliths
+    boss.fillStyle(0x475569, 1);
+    boss.fillRoundedRect(4, 24, 24, 48, 6);
+    boss.fillRoundedRect(84, 24, 24, 48, 6);
+    boss.lineStyle(2.5, 0x0f172a, 1);
+    boss.strokeRoundedRect(4, 24, 24, 48, 6);
+    boss.strokeRoundedRect(84, 24, 24, 48, 6);
+    boss.fillStyle(0xf59e0b, 0.9);
+    boss.fillRect(13, 36, 6, 22);
+    boss.fillRect(93, 36, 6, 22);
+
+    // Main stone torso
+    boss.fillStyle(0x334155, 1);
+    boss.fillPoints(
+      [
+        { x: 56, y: 18 },
+        { x: 86, y: 38 },
+        { x: 80, y: 94 },
+        { x: 56, y: 108 },
+        { x: 32, y: 94 },
+        { x: 26, y: 38 },
+      ],
+      true,
+    );
+    boss.fillStyle(0x475569, 1);
+    boss.fillPoints(
+      [
+        { x: 56, y: 24 },
+        { x: 78, y: 40 },
+        { x: 73, y: 84 },
+        { x: 56, y: 94 },
+        { x: 39, y: 84 },
+        { x: 34, y: 40 },
+      ],
+      true,
+    );
+    boss.lineStyle(3, 0x0f172a, 1);
+    boss.strokePoints(
+      [
+        { x: 56, y: 18 },
+        { x: 86, y: 38 },
+        { x: 80, y: 94 },
+        { x: 56, y: 108 },
+        { x: 32, y: 94 },
+        { x: 26, y: 38 },
+      ],
+      true,
+    );
+
+    // Crowned sentinel head crest
+    boss.fillStyle(0xf59e0b, 1);
+    boss.fillTriangle(40, 28, 56, 4, 72, 28);
+    boss.lineStyle(2.5, 0x0f172a, 1);
+    boss.strokeTriangle(40, 28, 56, 4, 72, 28);
+
+    // Glowing Rift Core in chest
+    boss.fillStyle(0xfbbf24, 0.45);
+    boss.fillCircle(56, 58, 22);
+    boss.fillStyle(0xfde047, 1);
+    boss.fillPoints(
+      [
+        { x: 56, y: 40 },
+        { x: 70, y: 58 },
+        { x: 56, y: 76 },
+        { x: 42, y: 58 },
+      ],
+      true,
+    );
+    boss.fillStyle(0xffffff, 0.95);
+    boss.fillCircle(56, 58, 6);
+
+    // Glowing sentinel eye slit
+    boss.fillStyle(0x0f172a, 1);
+    boss.fillRoundedRect(38, 26, 36, 9, 4);
+    boss.fillStyle(0xfde047, 1);
+    boss.fillRect(43, 29, 9, 3);
+    boss.fillRect(60, 29, 9, 3);
+
+    boss.generateTexture(TEXTURES.BOSS_GUARDIAN, 112, 120);
+    boss.destroy();
+
+    const bossFlash = this.make.graphics({ x: 0, y: 0 });
+    bossFlash.fillStyle(0xffffff, 1);
+    bossFlash.fillPoints(
+      [
+        { x: 56, y: 18 },
+        { x: 86, y: 38 },
+        { x: 80, y: 94 },
+        { x: 56, y: 108 },
+        { x: 32, y: 94 },
+        { x: 26, y: 38 },
+      ],
+      true,
+    );
+    bossFlash.generateTexture(TEXTURES.BOSS_GUARDIAN_FLASH, 112, 120);
+    bossFlash.destroy();
+
+    // Loot chest/orb pickup (28x28)
+    const loot = this.make.graphics({ x: 0, y: 0 });
+    loot.fillStyle(0xffffff, 0.25);
+    loot.fillCircle(14, 14, 13);
+    loot.fillStyle(0xffffff, 1);
+    loot.fillRoundedRect(6, 7, 16, 14, 4);
+    loot.lineStyle(2, 0x0f172a, 1);
+    loot.strokeRoundedRect(6, 7, 16, 14, 4);
+    loot.fillStyle(0xfef08a, 1);
+    loot.fillRect(12, 11, 4, 6);
+    loot.generateTexture(TEXTURES.LOOT_ORB, 28, 28);
+    loot.destroy();
   }
 }

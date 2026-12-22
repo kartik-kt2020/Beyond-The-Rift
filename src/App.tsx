@@ -9,17 +9,20 @@ import {
   type ZoneBannerPayload,
 } from './game/core/EventBus';
 import { ECHOES, type EchoId, type EchoSlotKey } from './game/data/echoes';
+import { ITEMS } from './game/data/items';
 import {
   DEFAULT_SOUL_ID,
   SOULS,
   SOUL_ORDER,
-  getSoulDerivedStats,
   type SoulId,
 } from './game/data/souls';
+import { ProgressionSystem, type AttributeKey } from './game/systems/ProgressionSystem';
+import { CharacterModal } from './ui/components/CharacterModal';
 import { DialogueBox } from './ui/components/DialogueBox';
 
 const initialSoul = SOULS[DEFAULT_SOUL_ID];
-const initialDerived = getSoulDerivedStats(initialSoul);
+const initProg = new ProgressionSystem();
+const initDerived = initProg.computeDerived(initialSoul.stats, { atk: 6, def: 2 });
 const flameDef = ECHOES.flame_wolf;
 
 const INITIAL_PLAYER_STATE: PlayerHudState = {
@@ -32,15 +35,18 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
   soulAccent: initialSoul.accentHex,
   basicName: initialSoul.basicName,
   level: 1,
-  hp: initialDerived.maxHp,
-  maxHp: initialDerived.maxHp,
+  hp: initDerived.maxHp,
+  maxHp: initDerived.maxHp,
   shield: 0,
-  mp: initialDerived.maxMp,
-  maxMp: initialDerived.maxMp,
+  mp: initDerived.maxMp,
+  maxMp: initDerived.maxMp,
   xp: 0,
   xpToNext: 100,
-  gold: 0,
-  stats: { ...initialSoul.stats },
+  gold: 60,
+  unspentPoints: 0,
+  allocated: { str: 0, agi: 0, int: 0, luck: 0, def: 0 },
+  stats: { ...initDerived.totalStats },
+  derived: initDerived,
   dashCooldownRemaining: 0,
   dashCooldownTotal: 1.2,
   isDashing: false,
@@ -64,6 +70,7 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
     Q: {
       slot: 'Q',
       echoId: 'flame_wolf',
+      lockedByLevel: false,
       name: flameDef.shortName,
       skillName: flameDef.baseSkill.name,
       mpCost: flameDef.baseSkill.mpCost,
@@ -78,6 +85,7 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
     E: {
       slot: 'E',
       echoId: null,
+      lockedByLevel: false,
       name: 'Empty Slot',
       skillName: 'Locked Echo',
       mpCost: 0,
@@ -88,6 +96,21 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
       color: '#64748b',
       accent: '#cbd5e1',
       shortDesc: 'Discover a Resonant Shrine in Whispering Forest.',
+    },
+    X: {
+      slot: 'X',
+      echoId: null,
+      lockedByLevel: true,
+      name: 'Locked Slot',
+      skillName: 'Lv. 5 Echo Slot',
+      mpCost: 0,
+      cooldownRemaining: 0,
+      cooldownTotal: 1,
+      syncPercent: 0,
+      evolved: false,
+      color: '#64748b',
+      accent: '#cbd5e1',
+      shortDesc: 'Reach Level 5 to unlock the 3rd Echo slot [X].',
     },
   },
   echoes: [
@@ -122,15 +145,30 @@ const INITIAL_PLAYER_STATE: PlayerHudState = {
       accent: ECHOES.ancient_guardian.accentHex,
     },
   ],
+  thirdEchoUnlocked: false,
+  inventory: {
+    equipped: {
+      weapon: ITEMS.rusted_iron_blade,
+      armor: ITEMS.travelers_tunic,
+      accessory: null,
+    },
+    bag: [
+      { item: ITEMS.healing_draught, count: 2 },
+      { item: ITEMS.mana_vial, count: 2 },
+    ],
+    healingDraughtCount: 2,
+    manaVialCount: 2,
+  },
+  boss: null,
 };
 
 const INITIAL_QUEST_STATE: QuestState = {
-  id: 'echoes-of-forest',
-  title: 'Echoes of the Forest',
-  description: 'Enter the East Gate and attune both Resonant Shrines.',
-  objectiveLabel: 'Echoes Discovered',
-  progress: 1,
-  target: 3,
+  id: 'slay-ancient-guardian',
+  title: 'The Ancient Guardian',
+  description: 'Cross the East Gate to Whispering Forest and clear the NE Rift Arena.',
+  objectiveLabel: 'Boss Defeated',
+  progress: 0,
+  target: 1,
   completed: false,
 };
 
@@ -139,10 +177,24 @@ export function App() {
   const [player, setPlayer] = useState<PlayerHudState>(INITIAL_PLAYER_STATE);
   const [quest, setQuest] = useState<QuestState>(INITIAL_QUEST_STATE);
   const [dialogue, setDialogue] = useState<DialoguePayload | null>(null);
+  const [charOpen, setCharOpen] = useState(false);
   const [zoneBanner, setZoneBanner] = useState<ZoneBannerPayload | null>(null);
   const [notification, setNotification] = useState<NotificationPayload | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
   const notifTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'c' || k === 'i') {
+        setCharOpen((prev) => !prev);
+      } else if (k === 'escape') {
+        setCharOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     const unsubPlayer = EventBus.on('player:state', (nextState) => setPlayer(nextState));
@@ -152,16 +204,12 @@ export function App() {
     const unsubZone = EventBus.on('zone:enter', (banner) => {
       setZoneBanner(banner);
       if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
-      bannerTimerRef.current = window.setTimeout(() => {
-        setZoneBanner(null);
-      }, 2900);
+      bannerTimerRef.current = window.setTimeout(() => setZoneBanner(null), 2900);
     });
     const unsubNotif = EventBus.on('notification:push', (notif) => {
       setNotification(notif);
       if (notifTimerRef.current) window.clearTimeout(notifTimerRef.current);
-      notifTimerRef.current = window.setTimeout(() => {
-        setNotification(null);
-      }, 4200);
+      notifTimerRef.current = window.setTimeout(() => setNotification(null), 4400);
     });
 
     const container = hostRef.current;
@@ -192,21 +240,15 @@ export function App() {
     };
   }, []);
 
-  const handleSelectSoul = (soulId: SoulId) => {
-    EventBus.emit('soul:select', { soulId });
-  };
-
-  const handleCloseDialogue = () => {
-    EventBus.emit('dialogue:close');
-  };
-
-  const handleRespawn = () => {
-    EventBus.emit('slimes:respawn');
-  };
-
-  const handleEquipEcho = (echoId: EchoId, slot: EchoSlotKey) => {
+  const handleSelectSoul = (soulId: SoulId) => EventBus.emit('soul:select', { soulId });
+  const handleCloseDialogue = () => EventBus.emit('dialogue:close');
+  const handleRespawn = () => EventBus.emit('slimes:respawn');
+  const handleSpendPoint = (attr: AttributeKey) => EventBus.emit('attr:spend', { attr });
+  const handleEquipItem = (itemId: string) => EventBus.emit('item:equip', { itemId });
+  const handleUseItem = (itemId: string) => EventBus.emit('item:use', { itemId });
+  const handleBuyItem = (itemId: string) => EventBus.emit('item:buy', { itemId });
+  const handleEquipEcho = (slot: EchoSlotKey, echoId: EchoId) =>
     EventBus.emit('echo:equip', { slot, echoId });
-  };
 
   const hpPct = player.maxHp > 0 ? Math.min(100, (player.hp / player.maxHp) * 100) : 0;
   const shieldPct = player.maxHp > 0 ? Math.min(100, (player.shield / player.maxHp) * 100) : 0;
@@ -229,18 +271,15 @@ export function App() {
     '--soul-accent': player.soulAccent,
   } as CSSProperties;
 
-  const passiveVars = {
-    '--passive-accent': player.passive.accent,
-  } as CSSProperties;
-
-  const unlockedEchoes = player.echoes.filter((e) => e.unlocked);
+  const passiveVars = { '--passive-accent': player.passive.accent } as CSSProperties;
+  const boss = player.boss?.active ? player.boss : null;
+  const bossHpPct = boss ? Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)) : 0;
 
   return (
     <div className="app-shell">
       <div ref={hostRef} className="game-canvas-host" aria-label="Beyond the Rift World" />
 
       <div className="hud-layer">
-        {/* Top Row */}
         <div className="hud-top-row">
           {/* Top-Left Soul Status Panel */}
           <section className="hud-panel status-panel" style={statusVars}>
@@ -262,9 +301,7 @@ export function App() {
                 <div className="meter-labels">
                   <span>
                     HP
-                    {player.shield > 0 && (
-                      <span className="shield-tag">+{player.shield} SHD</span>
-                    )}
+                    {player.shield > 0 && <span className="shield-tag">+{player.shield} SHD</span>}
                   </span>
                   <span>
                     {player.hp} / {player.maxHp}
@@ -308,14 +345,40 @@ export function App() {
                 <span className="gold-dot" aria-hidden="true" />
                 <span className="gold-value">{player.gold} Gold</span>
               </span>
-              <span className="stat-chip">
-                DEF {player.stats.def} • LCK {player.stats.luck}
-              </span>
+              <button
+                type="button"
+                className={`char-toggle-btn ${player.unspentPoints > 0 ? 'has-pts' : ''}`}
+                onClick={() => setCharOpen((v) => !v)}
+              >
+                Gear [C/I]{player.unspentPoints > 0 ? ` +${player.unspentPoints}` : ''}
+              </button>
             </div>
           </section>
 
-          {/* Center Zone Banner & Echo Toast */}
+          {/* Center Boss Bar / Zone Banner / Toast */}
           <div className="hud-center-banners">
+            {boss && (
+              <div className={`hud-panel boss-bar-panel phase-${boss.phase}`}>
+                <div className="boss-bar-header">
+                  <div>
+                    <div className="boss-name">{boss.name}</div>
+                    <div className="boss-phase-label">{boss.phaseLabel}</div>
+                  </div>
+                  <div className="boss-right-meta">
+                    {boss.barrierActive && (
+                      <span className="boss-barrier-tag">RIFT BARRIER • 3× SKILL DMG</span>
+                    )}
+                    <span className="boss-hp-text">
+                      {boss.hp} / {boss.maxHp}
+                    </span>
+                  </div>
+                </div>
+                <div className="boss-hp-track">
+                  <div className="boss-hp-fill" style={{ width: `${bossHpPct}%` }} />
+                </div>
+              </div>
+            )}
+
             {zoneBanner && (
               <div
                 key={zoneBanner.zoneId}
@@ -340,11 +403,9 @@ export function App() {
             )}
           </div>
 
-          {/* Top-Right Quest Tracker */}
+          {/* Top-Right Quest Panel */}
           <aside className={`hud-panel quest-panel ${quest.completed ? 'completed' : ''}`}>
-            <div className="quest-kicker">
-              {quest.completed ? 'Shrines Attuned' : 'Active Quest'}
-            </div>
+            <div className="quest-kicker">{quest.completed ? 'Victory' : 'Active Quest'}</div>
             <div className="quest-title">{quest.title}</div>
             <p className="quest-desc">{quest.description}</p>
             <div className="quest-objective">
@@ -354,44 +415,24 @@ export function App() {
               </span>
             </div>
             <button type="button" className="quest-respawn-btn" onClick={handleRespawn}>
-              {player.zoneId === 'whispering_forest' ? 'Reset Enemies (T)' : 'Restore HP/MP (T)'}
+              {player.zoneId === 'whispering_forest' ? 'Reset Forest (T)' : 'Restore HP/MP (T)'}
             </button>
           </aside>
         </div>
 
-        {/* Bottom Area */}
+        {/* Bottom HUD */}
         <div className="hud-bottom">
           {dialogue ? (
-            <DialogueBox dialogue={dialogue} onClose={handleCloseDialogue} />
+            <DialogueBox
+              dialogue={dialogue}
+              playerGold={player.gold}
+              onBuyItem={handleBuyItem}
+              onClose={handleCloseDialogue}
+            />
           ) : (
             <>
-              {/* Unlocked Echo quick-assign tray when all 3 Echoes exist */}
-              {unlockedEchoes.length > 2 && (
-                <div className="hud-panel echo-tray" aria-label="Equip Echoes">
-                  <span className="echo-tray-label">Echoes:</span>
-                  {unlockedEchoes.map((echo) => (
-                    <button
-                      key={echo.id}
-                      type="button"
-                      className={`echo-chip ${echo.equippedSlot ? 'equipped' : ''}`}
-                      style={{ '--echo-color': echo.color } as CSSProperties}
-                      onClick={() =>
-                        handleEquipEcho(echo.id, echo.equippedSlot === 'E' ? 'Q' : 'E')
-                      }
-                      title="Click to assign between [Q] and [E]"
-                    >
-                      <span className="echo-chip-dot" />
-                      <span>{echo.shortName}</span>
-                      <span className="echo-chip-slot">
-                        {echo.equippedSlot ? `[${echo.equippedSlot}]` : `${echo.syncPercent}%`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
               <div className="combat-cluster">
-                {/* Soul Passive Badge */}
+                {/* Passive Badge */}
                 <div
                   className={`hud-panel passive-badge ${player.passive.active ? 'active' : ''}`}
                   style={passiveVars}
@@ -403,7 +444,7 @@ export function App() {
                   <div className="passive-bottom">
                     <span className="passive-label">{player.passive.label}</span>
                     {player.passive.maxStacks ? (
-                      <div className="stack-pips" aria-label={player.passive.valueText}>
+                      <div className="stack-pips">
                         {Array.from({ length: player.passive.maxStacks }).map((_, idx) => (
                           <span
                             key={idx}
@@ -417,16 +458,14 @@ export function App() {
                       <div className="passive-bar-track">
                         <div
                           className="passive-bar-fill"
-                          style={{
-                            width: `${Math.min(100, player.passive.progress * 100)}%`,
-                          }}
+                          style={{ width: `${Math.min(100, player.passive.progress * 100)}%` }}
                         />
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Unified Ability Hotbar: LMB | SPACE | R | Q | E */}
+                {/* Hotbar: LMB | SPACE | R | Q | E | X | [1] | [2] */}
                 <div className="hud-panel ability-hotbar" style={statusVars}>
                   <div className="ability-slot basic">
                     <span className="slot-key">LMB</span>
@@ -453,11 +492,7 @@ export function App() {
 
                   <div
                     className={`ability-slot signature ${
-                      player.rSkillCooldownRemaining > 0
-                        ? 'on-cd'
-                        : rLowMp
-                          ? 'low-mp'
-                          : 'ready'
+                      player.rSkillCooldownRemaining > 0 ? 'on-cd' : rLowMp ? 'low-mp' : 'ready'
                     }`}
                   >
                     <div className="slot-cd-overlay" style={{ height: `${rCdPct}%` }} />
@@ -475,7 +510,7 @@ export function App() {
                     </span>
                   </div>
 
-                  {(['Q', 'E'] as const).map((slotKey) => {
+                  {(['Q', 'E', 'X'] as const).map((slotKey) => {
                     const echo = player.echoSlots[slotKey];
                     const hasEcho = echo.echoId !== null;
                     const lowMp = hasEcho && player.mp < echo.mpCost;
@@ -487,7 +522,7 @@ export function App() {
                       <div
                         key={slotKey}
                         className={`ability-slot echo-slot ${
-                          !hasEcho
+                          echo.lockedByLevel || !hasEcho
                             ? 'locked'
                             : echo.cooldownRemaining > 0
                               ? 'on-cd'
@@ -511,7 +546,9 @@ export function App() {
                               {echo.mpCost} MP
                             </span>
                           ) : (
-                            <span className="slot-mp muted">Shrine</span>
+                            <span className="slot-mp muted">
+                              {echo.lockedByLevel ? 'Lv. 5' : 'Shrine'}
+                            </span>
                           )}
                         </div>
                         <span className="slot-title">{echo.skillName}</span>
@@ -530,11 +567,34 @@ export function App() {
                             </span>
                           </>
                         ) : (
-                          <span className="slot-meta">Find Shrine</span>
+                          <span className="slot-meta">
+                            {echo.lockedByLevel ? 'Locked' : 'Find Shrine'}
+                          </span>
                         )}
                       </div>
                     );
                   })}
+
+                  <div className="consumable-stack">
+                    <button
+                      type="button"
+                      className="consumable-btn hp"
+                      onClick={() => handleUseItem('healing_draught')}
+                      disabled={player.inventory.healingDraughtCount <= 0}
+                      title="Healing Draught (+60 HP)"
+                    >
+                      [1] HP ×{player.inventory.healingDraughtCount}
+                    </button>
+                    <button
+                      type="button"
+                      className="consumable-btn mp"
+                      onClick={() => handleUseItem('mana_vial')}
+                      disabled={player.inventory.manaVialCount <= 0}
+                      title="Mana Vial (+40 MP)"
+                    >
+                      [2] MP ×{player.inventory.manaVialCount}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -564,6 +624,17 @@ export function App() {
           )}
         </div>
       </div>
+
+      {charOpen && (
+        <CharacterModal
+          player={player}
+          onSpendPoint={handleSpendPoint}
+          onEquipItem={handleEquipItem}
+          onUseItem={handleUseItem}
+          onEquipEcho={handleEquipEcho}
+          onClose={() => setCharOpen(false)}
+        />
+      )}
     </div>
   );
 }

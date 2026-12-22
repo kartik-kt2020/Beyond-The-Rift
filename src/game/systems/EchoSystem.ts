@@ -8,6 +8,7 @@ import {
 export interface EchoSlotHudState {
   slot: EchoSlotKey;
   echoId: EchoId | null;
+  lockedByLevel: boolean;
   name: string;
   skillName: string;
   mpCost: number;
@@ -69,7 +70,23 @@ export class EchoSystem {
   private slots: Record<EchoSlotKey, EchoId | null> = {
     Q: 'flame_wolf',
     E: null,
+    X: null,
   };
+
+  public thirdSlotUnlocked = false;
+
+  public unlockThirdSlot(): boolean {
+    if (this.thirdSlotUnlocked) return false;
+    this.thirdSlotUnlocked = true;
+    // Auto-equip any unlocked unequipped echo into slot [X]
+    const spare = ECHO_ORDER.find(
+      (id) => this.unlocked[id] && this.getEquippedSlot(id) === null,
+    );
+    if (spare) {
+      this.slots.X = spare;
+    }
+    return true;
+  }
 
   public isUnlocked(id: EchoId): boolean {
     return this.unlocked[id];
@@ -84,12 +101,14 @@ export class EchoSystem {
   }
 
   public getSlotEcho(slot: EchoSlotKey): EchoId | null {
+    if (slot === 'X' && !this.thirdSlotUnlocked) return null;
     return this.slots[slot];
   }
 
   public getEquippedSlot(id: EchoId): EchoSlotKey | null {
     if (this.slots.Q === id) return 'Q';
     if (this.slots.E === id) return 'E';
+    if (this.thirdSlotUnlocked && this.slots.X === id) return 'X';
     return null;
   }
 
@@ -123,6 +142,9 @@ export class EchoSystem {
     } else if (this.slots.E === null) {
       this.slots.E = id;
       equippedSlot = 'E';
+    } else if (this.thirdSlotUnlocked && this.slots.X === null) {
+      this.slots.X = id;
+      equippedSlot = 'X';
     }
 
     return { newlyUnlocked: true, equippedSlot };
@@ -130,11 +152,11 @@ export class EchoSystem {
 
   public equipEcho(slot: EchoSlotKey, id: EchoId): void {
     if (!this.unlocked[id]) return;
+    if (slot === 'X' && !this.thirdSlotUnlocked) return;
 
-    const otherSlot: EchoSlotKey = slot === 'Q' ? 'E' : 'Q';
-    if (this.slots[otherSlot] === id) {
-      // Swap cleanly between Q and E
-      this.slots[otherSlot] = this.slots[slot];
+    const currentSlot = this.getEquippedSlot(id);
+    if (currentSlot && currentSlot !== slot) {
+      this.slots[currentSlot] = this.slots[slot];
     }
     this.slots[slot] = id;
   }
@@ -162,11 +184,30 @@ export class EchoSystem {
   }
 
   public getSlotHudState(slot: EchoSlotKey): EchoSlotHudState {
+    if (slot === 'X' && !this.thirdSlotUnlocked) {
+      return {
+        slot,
+        echoId: null,
+        lockedByLevel: true,
+        name: 'Locked Slot',
+        skillName: 'Lv. 5 Echo Slot',
+        mpCost: 0,
+        cooldownRemaining: 0,
+        cooldownTotal: 1,
+        syncPercent: 0,
+        evolved: false,
+        color: '#64748b',
+        accent: '#cbd5e1',
+        shortDesc: 'Reach Level 5 to unlock the 3rd Echo slot [X].',
+      };
+    }
+
     const echoId = this.slots[slot];
     if (!echoId) {
       return {
         slot,
         echoId: null,
+        lockedByLevel: false,
         name: 'Empty Slot',
         skillName: 'Locked Echo',
         mpCost: 0,
@@ -185,6 +226,7 @@ export class EchoSystem {
     return {
       slot,
       echoId,
+      lockedByLevel: false,
       name: def.shortName,
       skillName: skill.name,
       mpCost: skill.mpCost,

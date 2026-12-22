@@ -1,7 +1,7 @@
 import type { SoulId } from './souls';
 
 export type EchoId = 'flame_wolf' | 'shadow_stalker' | 'ancient_guardian';
-export type EchoSlotKey = 'Q' | 'E';
+export type EchoSlotKey = 'Q' | 'E' | 'X';
 
 export interface EchoSkillSpec {
   name: string;

@@ -3,10 +3,17 @@ import type { DialoguePayload } from '../../game/core/EventBus';
 
 interface DialogueBoxProps {
   dialogue: DialoguePayload;
+  playerGold: number;
+  onBuyItem: (itemId: string) => void;
   onClose: () => void;
 }
 
-export function DialogueBox({ dialogue, onClose }: DialogueBoxProps) {
+export function DialogueBox({
+  dialogue,
+  playerGold,
+  onBuyItem,
+  onClose,
+}: DialogueBoxProps) {
   const styleVars = {
     '--dlg-color': dialogue.color,
     '--dlg-accent': dialogue.accent,
@@ -45,6 +52,27 @@ export function DialogueBox({ dialogue, onClose }: DialogueBoxProps) {
 
         {dialogue.actionNote && (
           <div className="dialogue-action-note">{dialogue.actionNote}</div>
+        )}
+
+        {dialogue.shopItems && dialogue.shopItems.length > 0 && (
+          <div className="shop-strip">
+            {dialogue.shopItems.map((item) => {
+              const canAfford = playerGold >= item.price;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`shop-item-btn ${canAfford ? '' : 'disabled'}`}
+                  style={{ '--item-color': item.colorHex } as CSSProperties}
+                  onClick={() => onBuyItem(item.id)}
+                  title={item.description}
+                >
+                  <span className="shop-item-name">{item.name}</span>
+                  <span className="shop-item-price">{item.price}g</span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
     </section>
